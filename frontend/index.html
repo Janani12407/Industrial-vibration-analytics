@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Industrial Vibration Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<h2>Industrial Vibration Monitoring</h2>
+
+<select id="datasetSelect">
+  <option value="">-- Select Dataset --</option>
+</select>
+
+<canvas id="chart"></canvas>
+
+<h3>Detected Anomalies</h3>
+<ul id="alerts"></ul>
+
+<h3>Failure Metrics</h3>
+<pre id="metrics"></pre>
+
+<script>
+const API = "http://127.0.0.1:8000";
+let chart;
+
+async function loadDatasets() {
+  const res = await fetch(`${API}/datasets`);
+  const data = await res.json();
+  const sel = document.getElementById("datasetSelect");
+
+  data.forEach(d => {
+    const o = document.createElement("option");
+    o.value = d;
+    o.text = d;
+    sel.appendChild(o);
+  });
+}
+
+async function loadDataset(name) {
+  if (!name) return;
+  const res = await fetch(`${API}/dataset/${name}`);
+  const data = await res.json();
+
+  renderChart(data.time, data.vibration);
+  renderAlerts(data.anomalies);
+  renderMetrics(data.metrics);
+}
+
+function renderChart(time, vibration) {
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: {
+      labels: time,
+      datasets: [{
+        label: "Vibration",
+        data: vibration,
+        borderColor: "blue",
+        fill: false
+      }]
+    }
+  });
+}
+
+function renderAlerts(anomalies) {
+  const ul = document.getElementById("alerts");
+  ul.innerHTML = "";
+
+  anomalies.forEach(a => {
+    const li = document.createElement("li");
+    li.textContent = `Index ${a.index} → ${a.severity} (Z=${a.z_score})`;
+    li.style.color = a.severity === "Critical" ? "red" : "orange";
+    ul.appendChild(li);
+  });
+}
+
+function renderMetrics(m) {
+  document.getElementById("metrics").textContent =
+    JSON.stringify(m, null, 2);
+}
+
+document.getElementById("datasetSelect").addEventListener("change", e => {
+  loadDataset(e.target.value);
+});
+
+loadDatasets();
+</script>
+
+</body>
+</html>
